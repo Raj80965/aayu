@@ -264,12 +264,14 @@
   let audioCtx = null;
   let masterOut = null;
   let delayNode = null;
+  let noiseBuffer = null;
   let isMusicPlaying = false;
-  let musicTimer = null;
+  let schedulerTimer = null;
+  let nextNoteTime = 0;
   let melodyIndex = 0;
-  let activeTrackKey = "ehsaas";
+  let activeTrackKey = "video_song";
   let songBeatCounter = 0;
-  let usingCustomAudio = false;
+  let usingCustomAudio = true;
   let customObjectUrl = null;
 
   const musicToggleBtn = document.getElementById("music-toggle");
@@ -284,19 +286,6 @@
   const currentSongName = document.getElementById("current-song-name");
   const trackButtons = Array.from(document.querySelectorAll(".track-option[data-track]"));
 
-  function createReverbImpulse(ctx, seconds = 2.2, decay = 2.6) {
-    const rate = ctx.sampleRate;
-    const length = Math.floor(rate * seconds);
-    const impulse = ctx.createBuffer(2, length, rate);
-    for (let ch = 0; ch < 2; ch++) {
-      const data = impulse.getChannelData(ch);
-      for (let i = 0; i < length; i++) {
-        data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, decay);
-      }
-    }
-    return impulse;
-  }
-
   function ensureAudioBus() {
     const AudioClass = window.AudioContext || window.webkitAudioContext;
     if (!AudioClass) return false;
@@ -304,261 +293,203 @@
       audioCtx = new AudioClass();
 
       const compressor = audioCtx.createDynamicsCompressor();
+      compressor.threshold.value = -14;
+      compressor.ratio.value = 4;
+
       const warmthFilter = audioCtx.createBiquadFilter();
       warmthFilter.type = "lowpass";
-      warmthFilter.frequency.value = 6800;
+      warmthFilter.frequency.value = 4800;
 
-      const reverb = audioCtx.createConvolver();
-      reverb.buffer = createReverbImpulse(audioCtx, 2.2, 2.7);
-      const reverbWet = audioCtx.createGain();
-      reverbWet.gain.value = 0.34;
-
+      // Lightweight warm echo (zero CPU stutter compared to long ConvolverNode)
       delayNode = audioCtx.createDelay(1.0);
-      delayNode.delayTime.value = 0.28;
+      delayNode.delayTime.value = 0.24;
+      const delayFilter = audioCtx.createBiquadFilter();
+      delayFilter.type = "lowpass";
+      delayFilter.frequency.value = 1800;
       const delayFeedback = audioCtx.createGain();
-      delayFeedback.gain.value = 0.28;
+      delayFeedback.gain.value = 0.24;
       const delayWet = audioCtx.createGain();
       delayWet.gain.value = 0.22;
 
       masterOut = audioCtx.createGain();
-      masterOut.gain.value = 0.95;
+      masterOut.gain.value = 0.62;
 
       masterOut.connect(warmthFilter);
       warmthFilter.connect(compressor);
-      masterOut.connect(reverb);
-      reverb.connect(reverbWet);
-      reverbWet.connect(compressor);
       masterOut.connect(delayNode);
-      delayNode.connect(delayFeedback);
+      delayNode.connect(delayFilter);
+      delayFilter.connect(delayFeedback);
       delayFeedback.connect(delayNode);
-      delayNode.connect(delayWet);
+      delayFilter.connect(delayWet);
       delayWet.connect(compressor);
       compressor.connect(audioCtx.destination);
+
+      // Pre-build reusable short noise buffer for soft brush percussion
+      const len = Math.floor(audioCtx.sampleRate * 0.055);
+      noiseBuffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+      const data = noiseBuffer.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
     }
     if (audioCtx.state === "suspended") audioCtx.resume();
     return true;
   }
 
-  function triggerPianoVoice(freq, duration, volume = 0.12) {
+  function triggerPianoVoice(freq, duration, t, volume = 0.1) {
     if (!audioCtx || !masterOut) return;
-    const now = audioCtx.currentTime;
-
     const osc1 = audioCtx.createOscillator();
     const osc2 = audioCtx.createOscillator();
-    const osc3 = audioCtx.createOscillator();
     const gain = audioCtx.createGain();
+    const g2 = audioCtx.createGain();
 
     osc1.type = "sine";
-    osc1.frequency.setValueAtTime(freq, now);
+    osc1.frequency.setValueAtTime(freq, t);
     osc2.type = "triangle";
-    osc2.frequency.setValueAtTime(freq * 2, now);
-    osc3.type = "sine";
-    osc3.frequency.setValueAtTime(freq * 0.5, now);
-
-    const g1 = audioCtx.createGain();
-    const g2 = audioCtx.createGain();
-    const g3 = audioCtx.createGain();
-    g1.gain.value = 0.65;
+    osc2.frequency.setValueAtTime(freq * 2, t);
     g2.gain.value = 0.16;
-    g3.gain.value = 0.18;
 
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(volume, now + 0.018);
-    gain.gain.exponentialRampToValueAtTime(volume * 0.35, now + Math.min(0.4, duration * 0.45));
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration + 0.9);
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.linearRampToValueAtTime(volume, t + 0.015);
+    gain.gain.exponentialRampToValueAtTime(volume * 0.35, t + Math.min(0.35, duration * 0.45));
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + duration + 0.55);
 
-    osc1.connect(g1);
+    osc1.connect(gain);
     osc2.connect(g2);
-    osc3.connect(g3);
-    g1.connect(gain);
     g2.connect(gain);
-    g3.connect(gain);
     gain.connect(masterOut);
 
-    osc1.start(now);
-    osc2.start(now);
-    osc3.start(now);
-    const stopAt = now + duration + 0.95;
+    osc1.start(t);
+    osc2.start(t);
+    const stopAt = t + duration + 0.6;
     osc1.stop(stopAt);
     osc2.stop(stopAt);
-    osc3.stop(stopAt);
   }
 
-  function triggerChimeVoice(freq, duration, volume = 0.08) {
+  function triggerChimeVoice(freq, duration, t, volume = 0.08) {
     if (!audioCtx || !masterOut) return;
-    const now = audioCtx.currentTime;
     const osc = audioCtx.createOscillator();
-    const bell = audioCtx.createOscillator();
     const gain = audioCtx.createGain();
 
     osc.type = "sine";
-    osc.frequency.setValueAtTime(freq, now);
-    bell.type = "sine";
-    bell.frequency.setValueAtTime(freq * 2.0, now);
+    osc.frequency.setValueAtTime(freq, t);
 
-    const bellGain = audioCtx.createGain();
-    bellGain.gain.setValueAtTime(0.28, now);
-    bellGain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
-
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(volume, now + 0.01);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration + 0.7);
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.linearRampToValueAtTime(volume, t + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + duration + 0.45);
 
     osc.connect(gain);
-    bell.connect(bellGain);
-    bellGain.connect(gain);
     gain.connect(masterOut);
 
-    osc.start(now);
-    bell.start(now);
-    osc.stop(now + duration + 0.75);
-    bell.stop(now + duration + 0.75);
+    osc.start(t);
+    osc.stop(t + duration + 0.5);
   }
 
-  function triggerWarmPadChord(chordNotes, duration = 2.4) {
+  function triggerWarmPadChord(chordNotes, duration, t) {
     if (!audioCtx || !masterOut || !Array.isArray(chordNotes)) return;
-    const now = audioCtx.currentTime;
-    chordNotes.forEach((noteName, i) => {
+    chordNotes.slice(0, 3).forEach((noteName, i) => {
       const freq = PITCH[noteName];
       if (!freq) return;
-      // Arpeggiated gentle piano chord hit + soft sustained pad
-      window.setTimeout(() => {
-        if (isMusicPlaying && !usingCustomAudio) {
-          triggerPianoVoice(freq, duration * 0.85, 0.055);
-        }
-      }, i * 75);
-
       const padOsc = audioCtx.createOscillator();
       const padGain = audioCtx.createGain();
+      const noteStart = t + i * 0.03;
       padOsc.type = "sine";
-      padOsc.frequency.setValueAtTime(freq, now);
-      padGain.gain.setValueAtTime(0.0001, now);
-      padGain.gain.linearRampToValueAtTime(0.022, now + 0.35);
-      padGain.gain.exponentialRampToValueAtTime(0.0001, now + duration + 0.8);
+      padOsc.frequency.setValueAtTime(freq, noteStart);
+      padGain.gain.setValueAtTime(0.0001, noteStart);
+      padGain.gain.linearRampToValueAtTime(0.032, noteStart + 0.25);
+      padGain.gain.exponentialRampToValueAtTime(0.0001, noteStart + duration + 0.45);
       padOsc.connect(padGain);
       padGain.connect(masterOut);
-      padOsc.start(now);
-      padOsc.stop(now + duration + 0.85);
+      padOsc.start(noteStart);
+      padOsc.stop(noteStart + duration + 0.5);
     });
   }
 
-  function triggerKalimbaVoice(freq, duration, volume = 0.2) {
+  function triggerKalimbaVoice(freq, duration, t, volume = 0.16) {
     if (!audioCtx || !masterOut) return;
-    const now = audioCtx.currentTime;
-
     const body = audioCtx.createOscillator();
     const shimmer = audioCtx.createOscillator();
-    const click = audioCtx.createOscillator();
     const mainGain = audioCtx.createGain();
     const shimmerGain = audioCtx.createGain();
-    const clickGain = audioCtx.createGain();
 
     body.type = "sine";
-    body.frequency.setValueAtTime(freq, now);
-
+    body.frequency.setValueAtTime(freq, t);
     shimmer.type = "sine";
-    shimmer.frequency.setValueAtTime(freq * 2, now);
-    shimmerGain.gain.setValueAtTime(0.32, now);
-    shimmerGain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+    shimmer.frequency.setValueAtTime(freq * 2, t);
+    shimmerGain.gain.setValueAtTime(0.24, t);
+    shimmerGain.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
 
-    // Gentle marimba/kalimba pluck transient
-    click.type = "triangle";
-    click.frequency.setValueAtTime(freq * 3, now);
-    clickGain.gain.setValueAtTime(0.14, now);
-    clickGain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
-
-    mainGain.gain.setValueAtTime(0.0001, now);
-    mainGain.gain.linearRampToValueAtTime(volume, now + 0.009);
-    mainGain.gain.exponentialRampToValueAtTime(volume * 0.28, now + Math.max(0.18, duration * 0.6));
-    mainGain.gain.exponentialRampToValueAtTime(0.0001, now + duration + 0.85);
+    mainGain.gain.setValueAtTime(0.0001, t);
+    mainGain.gain.linearRampToValueAtTime(volume, t + 0.008);
+    mainGain.gain.exponentialRampToValueAtTime(volume * 0.28, t + Math.max(0.14, duration * 0.55));
+    mainGain.gain.exponentialRampToValueAtTime(0.0001, t + duration + 0.45);
 
     body.connect(mainGain);
     shimmer.connect(shimmerGain);
     shimmerGain.connect(mainGain);
-    click.connect(clickGain);
-    clickGain.connect(mainGain);
     mainGain.connect(masterOut);
 
-    body.start(now);
-    shimmer.start(now);
-    click.start(now);
-    const stopAt = now + duration + 0.9;
+    body.start(t);
+    shimmer.start(t);
+    const stopAt = t + duration + 0.5;
     body.stop(stopAt);
     shimmer.stop(stopAt);
-    click.stop(now + 0.06);
   }
 
-  function triggerGuitarPluck(freq, duration = 0.9, volume = 0.085) {
+  function triggerGuitarPluck(freq, duration, t, volume = 0.075) {
     if (!audioCtx || !masterOut) return;
-    const now = audioCtx.currentTime;
     const osc = audioCtx.createOscillator();
-    const body = audioCtx.createOscillator();
     const filter = audioCtx.createBiquadFilter();
     const gain = audioCtx.createGain();
 
     osc.type = "triangle";
-    osc.frequency.setValueAtTime(freq, now);
-    body.type = "sine";
-    body.frequency.setValueAtTime(freq * 2, now);
+    osc.frequency.setValueAtTime(freq, t);
 
     filter.type = "lowpass";
-    filter.frequency.setValueAtTime(2400, now);
-    filter.frequency.exponentialRampToValueAtTime(420, now + 0.55);
+    filter.frequency.setValueAtTime(2200, t);
+    filter.frequency.exponentialRampToValueAtTime(420, t + 0.45);
 
-    const bGain = audioCtx.createGain();
-    bGain.gain.value = 0.22;
-
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(volume, now + 0.01);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration + 0.65);
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.linearRampToValueAtTime(volume, t + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + duration + 0.4);
 
     osc.connect(filter);
-    body.connect(bGain);
-    bGain.connect(filter);
     filter.connect(gain);
     gain.connect(masterOut);
 
-    osc.start(now);
-    body.start(now);
-    osc.stop(now + duration + 0.7);
-    body.stop(now + duration + 0.7);
+    osc.start(t);
+    osc.stop(t + duration + 0.45);
   }
 
-  function triggerSingingLead(freq, duration = 0.7, volume = 0.16) {
+  function triggerSingingLead(freq, duration, t, volume = 0.14) {
     if (!audioCtx || !masterOut) return;
-    const now = audioCtx.currentTime;
-
     const osc1 = audioCtx.createOscillator();
     const osc2 = audioCtx.createOscillator();
     const lfo = audioCtx.createOscillator();
     const lfoGain = audioCtx.createGain();
     const filter = audioCtx.createBiquadFilter();
     const gain = audioCtx.createGain();
+    const mix2 = audioCtx.createGain();
 
     osc1.type = "sine";
-    osc1.frequency.setValueAtTime(freq, now);
+    osc1.frequency.setValueAtTime(freq, t);
     osc2.type = "triangle";
-    osc2.frequency.setValueAtTime(freq * 1.002, now);
+    osc2.frequency.setValueAtTime(freq * 1.0015, t);
 
-    // Expressive vibrato (flute / violin singing feel)
     lfo.type = "sine";
-    lfo.frequency.setValueAtTime(5.2, now);
-    lfoGain.gain.setValueAtTime(0, now);
-    lfoGain.gain.linearRampToValueAtTime(freq * 0.009, now + 0.18);
+    lfo.frequency.setValueAtTime(5.0, t);
+    lfoGain.gain.setValueAtTime(0, t);
+    lfoGain.gain.linearRampToValueAtTime(freq * 0.0075, t + 0.16);
     lfo.connect(lfoGain);
     lfoGain.connect(osc1.frequency);
     lfoGain.connect(osc2.frequency);
 
     filter.type = "lowpass";
-    filter.frequency.setValueAtTime(2600, now);
+    filter.frequency.setValueAtTime(2500, t);
+    mix2.gain.value = 0.3;
 
-    const mix2 = audioCtx.createGain();
-    mix2.gain.value = 0.35;
-
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(volume, now + 0.085);
-    gain.gain.setValueAtTime(volume * 0.92, now + Math.max(0.1, duration * 0.7));
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration + 0.45);
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.linearRampToValueAtTime(volume, t + 0.06);
+    gain.gain.setValueAtTime(volume * 0.9, t + Math.max(0.08, duration * 0.72));
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + duration + 0.32);
 
     osc1.connect(filter);
     osc2.connect(mix2);
@@ -566,98 +497,97 @@
     filter.connect(gain);
     gain.connect(masterOut);
 
-    osc1.start(now);
-    osc2.start(now);
-    lfo.start(now);
-    const stopAt = now + duration + 0.5;
+    osc1.start(t);
+    osc2.start(t);
+    lfo.start(t);
+    const stopAt = t + duration + 0.36;
     osc1.stop(stopAt);
     osc2.stop(stopAt);
     lfo.stop(stopAt);
   }
 
-  function triggerHeartbeatKick() {
+  function triggerHeartbeatKick(t) {
     if (!audioCtx || !masterOut) return;
-    const now = audioCtx.currentTime;
     const osc = audioCtx.createOscillator();
     const gain = audioCtx.createGain();
     osc.type = "sine";
-    osc.frequency.setValueAtTime(105, now);
-    osc.frequency.exponentialRampToValueAtTime(44, now + 0.14);
-    gain.gain.setValueAtTime(0.16, now);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.24);
+    osc.frequency.setValueAtTime(100, t);
+    osc.frequency.exponentialRampToValueAtTime(44, t + 0.13);
+    gain.gain.setValueAtTime(0.14, t);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
     osc.connect(gain);
     gain.connect(masterOut);
-    osc.start(now);
-    osc.stop(now + 0.26);
+    osc.start(t);
+    osc.stop(t + 0.24);
   }
 
-  function triggerSoftBrush() {
-    if (!audioCtx || !masterOut) return;
-    const now = audioCtx.currentTime;
-    const len = Math.floor(audioCtx.sampleRate * 0.07);
-    const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
-    const data = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+  function triggerSoftBrush(t) {
+    if (!audioCtx || !masterOut || !noiseBuffer) return;
     const src = audioCtx.createBufferSource();
-    src.buffer = buf;
+    src.buffer = noiseBuffer;
     const hp = audioCtx.createBiquadFilter();
     hp.type = "highpass";
-    hp.frequency.value = 5000;
+    hp.frequency.value = 5200;
     const gain = audioCtx.createGain();
-    gain.gain.setValueAtTime(0.028, now);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.065);
+    gain.gain.setValueAtTime(0.022, t);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
     src.connect(hp);
     hp.connect(gain);
     gain.connect(masterOut);
-    src.start(now);
+    src.start(t);
   }
 
-  function scheduleNextNote() {
-    if (!isMusicPlaying || usingCustomAudio) return;
+  function scheduleStep(t) {
     const track = TRACKS[activeTrackKey] || TRACKS.ehsaas;
     const [noteName, dur, chord, guitarArp] = track.steps[melodyIndex];
     const freq = noteName ? PITCH[noteName] : null;
 
     if (chord) {
-      triggerWarmPadChord(chord, dur * 3.4);
+      triggerWarmPadChord(chord, dur * 2.8, t);
     }
 
     if (track.mode === "song") {
       if (Array.isArray(guitarArp)) {
         guitarArp.forEach((gNote, idx) => {
           const gf = PITCH[gNote];
-          if (!gf) return;
-          window.setTimeout(() => {
-            if (isMusicPlaying && !usingCustomAudio) triggerGuitarPluck(gf, 0.95, 0.09);
-          }, idx * 185);
+          if (gf) triggerGuitarPluck(gf, 0.75, t + idx * 0.185, 0.075);
         });
       }
-      if (songBeatCounter % 2 === 0) triggerHeartbeatKick();
-      else triggerSoftBrush();
+      if (songBeatCounter % 2 === 0) triggerHeartbeatKick(t);
+      else triggerSoftBrush(t);
       songBeatCounter += 1;
       if (freq) {
-        triggerSingingLead(freq, dur, 0.165);
+        triggerSingingLead(freq, dur, t, 0.14);
       }
     } else if (freq) {
       if (track.mode === "cute") {
-        triggerKalimbaVoice(freq, dur * 0.9, 0.2);
-        triggerChimeVoice(freq * 2, dur * 0.65, 0.055);
+        triggerKalimbaVoice(freq, dur * 0.85, t, 0.16);
+        triggerChimeVoice(freq * 2, dur * 0.55, t, 0.04);
       } else if (track.mode === "ringtone") {
-        triggerKalimbaVoice(freq, dur, 0.21);
+        triggerKalimbaVoice(freq, dur, t, 0.17);
       } else if (track.mode === "chimes") {
-        triggerChimeVoice(freq, dur, 0.14);
+        triggerChimeVoice(freq, dur, t, 0.13);
       } else if (track.mode === "ballad") {
-        triggerPianoVoice(freq, dur, 0.15);
-        triggerChimeVoice(freq * 2, dur * 0.8, 0.03);
+        triggerPianoVoice(freq, dur, t, 0.13);
+        triggerChimeVoice(freq * 2, dur * 0.6, t, 0.025);
       } else {
-        triggerPianoVoice(freq, dur, 0.17);
-        triggerChimeVoice(freq * 2, dur * 0.6, 0.025);
+        triggerPianoVoice(freq, dur, t, 0.15);
+        triggerChimeVoice(freq * 2, dur * 0.5, t, 0.022);
       }
     }
 
     melodyIndex = (melodyIndex + 1) % track.steps.length;
-    const pauseExtra = track.mode === "song" ? 0 : (melodyIndex === 0 ? 550 : 25);
-    musicTimer = window.setTimeout(scheduleNextNote, dur * 1000 + pauseExtra);
+    const pauseExtra = track.mode === "song" ? 0 : (melodyIndex === 0 ? 0.45 : 0.02);
+    return dur + pauseExtra;
+  }
+
+  function runAudioScheduler() {
+    if (!isMusicPlaying || usingCustomAudio || !audioCtx) return;
+    // Schedule 180ms ahead on the hardware audio clock for zero-stutter playback
+    while (nextNoteTime < audioCtx.currentTime + 0.18) {
+      const stepAdvance = scheduleStep(nextNoteTime);
+      nextNoteTime += stepAdvance;
+    }
   }
 
   function updateMusicUI() {
@@ -667,14 +597,16 @@
   }
 
   function startMusic() {
-    if (usingCustomAudio && bgAudio.src) {
-      bgAudio.volume = 0.75;
+    if (usingCustomAudio && (bgAudio.currentSrc || bgAudio.getAttribute("src") || bgAudio.querySelector("source"))) {
+      bgAudio.volume = 0.85;
       bgAudio.play().then(() => {
         isMusicPlaying = true;
         updateMusicUI();
       }).catch(() => {
-        isMusicPlaying = false;
-        updateMusicUI();
+        // Fallback to synthesized track if audio file fails to load
+        usingCustomAudio = false;
+        activeTrackKey = "ehsaas";
+        startMusic();
       });
       return;
     }
@@ -683,8 +615,12 @@
       if (!ensureAudioBus()) return;
       if (isMusicPlaying) return;
       isMusicPlaying = true;
+      masterOut.gain.cancelScheduledValues(audioCtx.currentTime);
+      masterOut.gain.setValueAtTime(0.62, audioCtx.currentTime);
+      nextNoteTime = audioCtx.currentTime + 0.06;
       updateMusicUI();
-      scheduleNextNote();
+      runAudioScheduler();
+      schedulerTimer = window.setInterval(runAudioScheduler, 25);
     } catch {
       isMusicPlaying = false;
       updateMusicUI();
@@ -693,7 +629,11 @@
 
   function stopMusic() {
     isMusicPlaying = false;
-    window.clearTimeout(musicTimer);
+    window.clearInterval(schedulerTimer);
+    schedulerTimer = null;
+    if (audioCtx && masterOut) {
+      masterOut.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.03);
+    }
     if (!bgAudio.paused) bgAudio.pause();
     updateMusicUI();
   }
@@ -720,11 +660,27 @@
   trackButtons.forEach((btn) => {
     btn.addEventListener("click", () => {
       const key = btn.dataset.track;
+      if (key === "video_song") {
+        stopMusic();
+        usingCustomAudio = true;
+        bgAudio.removeAttribute("src");
+        bgAudio.load();
+        activeTrackKey = "video_song";
+        trackButtons.forEach((b) => b.classList.toggle("is-active", b === btn));
+        uploadSongBtn.classList.remove("is-active");
+        currentSongName.textContent = "Playing: Special Birthday Song";
+        musicPopover.hidden = true;
+        musicMenuBtn.setAttribute("aria-expanded", "false");
+        startMusic();
+        return;
+      }
+
       if (!TRACKS[key]) return;
       usingCustomAudio = false;
       if (!bgAudio.paused) bgAudio.pause();
       activeTrackKey = key;
       melodyIndex = 0;
+      songBeatCounter = 0;
 
       trackButtons.forEach((b) => b.classList.toggle("is-active", b === btn));
       uploadSongBtn.classList.remove("is-active");
@@ -761,7 +717,8 @@
     musicPopover.hidden = true;
     musicMenuBtn.setAttribute("aria-expanded", "false");
 
-    window.clearTimeout(musicTimer);
+    stopMusic();
+    usingCustomAudio = true;
     startMusic();
   });
 

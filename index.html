@@ -31,15 +31,18 @@
           <span>Tap to Unwrap Surprise</span>
         </button>
       </div>
-      <p class="intro-hint">Includes a romantic guitar &amp; flute song — ya apna MP3 song lagayein</p>
+      <p class="intro-hint">Includes your special birthday song — tap to unwrap &amp; listen ✨</p>
       <button id="intro-upload-btn" class="intro-upload-link" type="button">
         🎵 Apna MP3 Song Choose Karein (Optional)
       </button>
     </div>
   </div>
 
-  <!-- Hidden Audio Element for Custom MP3 / song.mp3 -->
-  <audio id="bg-audio" loop preload="auto"></audio>
+  <!-- Hidden Audio Element for Custom MP3 / song.mp3 / video fallback -->
+  <audio id="bg-audio" loop preload="auto">
+    <source src="song.mp3" type="audio/mpeg" />
+    <source src="WhatsApp%20Video%202026-12-05%20at%209.33.18%20PM.mp4" type="audio/mp4" />
+  </audio>
   <input id="song-file-input" type="file" accept="audio/*" hidden />
 
   <!-- Floating Top Controls -->
@@ -63,7 +66,8 @@
         </button>
         <div id="music-popover" class="music-popover" hidden>
           <p class="popover-title">Choose Song / Ringtone</p>
-          <button class="track-option is-active" type="button" data-track="ehsaas">💞 Tera Ehsaas (Romantic Song)</button>
+          <button class="track-option is-active" type="button" data-track="video_song">🎵 Special Birthday Song (Default)</button>
+          <button class="track-option" type="button" data-track="ehsaas">💞 Tera Ehsaas (Romantic Song)</button>
           <button class="track-option" type="button" data-track="cute">🎀 Cute Twinkle Ringtone</button>
           <button class="track-option" type="button" data-track="ringtone">💖 Sweet Heartbeat Ringtone</button>
           <button class="track-option" type="button" data-track="piano">✨ Romantic Birthday Piano</button>
@@ -73,7 +77,7 @@
           <button id="upload-song-btn" class="track-option upload-track-btn" type="button">
             📁 Apna Song Lagayein (MP3 / Audio)
           </button>
-          <p id="current-song-name" class="current-song-name">Playing: Tera Ehsaas (Romantic Song)</p>
+          <p id="current-song-name" class="current-song-name">Playing: Special Birthday Song</p>
         </div>
       </div>
       <button id="confetti-btn" class="icon-pill accent-pill" type="button" title="Celebrate with confetti">
