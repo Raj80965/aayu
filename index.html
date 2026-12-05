@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Happy Birthday, Aayu ✨</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Ambient Starfield & Confetti Canvas -->
+  <canvas id="fx-canvas" aria-hidden="true"></canvas>
+
+  <!-- Opening Surprise Envelope Overlay -->
+  <div id="intro-overlay" class="intro-overlay" role="dialog" aria-modal="true" aria-label="Birthday Surprise Invitation">
+    <div class="intro-card">
+      <div class="intro-sparkles" aria-hidden="true">✦ ✧ ✦</div>
+      <p class="intro-eyebrow">A Special Surprise Awaits</p>
+      <h1 class="intro-title">For <span>Aayu</span></h1>
+      <p class="intro-subtitle">
+        Put your smile on, turn up the volume slightly, and tap below to unwrap your birthday surprise.
+      </p>
+      <div class="wax-seal-wrap">
+        <button id="unwrap-btn" class="unwrap-btn" type="button">
+          <span class="seal-icon" aria-hidden="true">🎁</span>
+          <span>Tap to Unwrap Surprise</span>
+        </button>
+      </div>
+      <p class="intro-hint">Includes a romantic guitar &amp; flute song — ya apna MP3 song lagayein</p>
+      <button id="intro-upload-btn" class="intro-upload-link" type="button">
+        🎵 Apna MP3 Song Choose Karein (Optional)
+      </button>
+    </div>
+  </div>
+
+  <!-- Hidden Audio Element for Custom MP3 / song.mp3 -->
+  <audio id="bg-audio" loop preload="auto"></audio>
+  <input id="song-file-input" type="file" accept="audio/*" hidden />
+
+  <!-- Floating Top Controls -->
+  <header class="floating-nav" aria-label="Page controls">
+    <a href="#top" class="brand-pill">✨ Aayu's Day</a>
+    <nav class="nav-links" aria-label="Sections">
+      <a href="#gallery">Memories</a>
+      <a href="#cake-section">Make a Wish</a>
+      <a href="#letter-section">Letter</a>
+      <a href="#wishes-section">Wish Jar</a>
+    </nav>
+    <div class="nav-actions">
+      <div class="music-control-group">
+        <button id="music-toggle" class="icon-pill" type="button" aria-pressed="false" title="Play or pause music">
+          <span id="music-icon" aria-hidden="true">🎵</span>
+          <span id="music-label">Music Off</span>
+        </button>
+        <button id="music-menu-btn" class="icon-pill" type="button" aria-expanded="false" title="Choose song or upload MP3">
+          <span aria-hidden="true">🎶</span>
+          <span class="hide-sm">Change Song</span>
+        </button>
+        <div id="music-popover" class="music-popover" hidden>
+          <p class="popover-title">Choose Song / Ringtone</p>
+          <button class="track-option is-active" type="button" data-track="ehsaas">💞 Tera Ehsaas (Romantic Song)</button>
+          <button class="track-option" type="button" data-track="cute">🎀 Cute Twinkle Ringtone</button>
+          <button class="track-option" type="button" data-track="ringtone">💖 Sweet Heartbeat Ringtone</button>
+          <button class="track-option" type="button" data-track="piano">✨ Romantic Birthday Piano</button>
+          <button class="track-option" type="button" data-track="ballad">🌙 Starlight Love Ballad</button>
+          <button class="track-option" type="button" data-track="chimes">🎉 Cheerful Music Box</button>
+          <div class="popover-divider"></div>
+          <button id="upload-song-btn" class="track-option upload-track-btn" type="button">
+            📁 Apna Song Lagayein (MP3 / Audio)
+          </button>
+          <p id="current-song-name" class="current-song-name">Playing: Tera Ehsaas (Romantic Song)</p>
+        </div>
+      </div>
+      <button id="confetti-btn" class="icon-pill accent-pill" type="button" title="Celebrate with confetti">
+        <span aria-hidden="true">🎉</span>
+        <span>Celebrate</span>
+      </button>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- HERO SECTION -->
+    <section class="hero section-container">
+      <div class="hero-content reveal">
+        <div class="date-badge">
+          <span class="pulse-dot" aria-hidden="true"></span>
+          <span>6 December • Celebrating You</span>
+        </div>
+        <h1 class="hero-title">
+          Happy Birthday,<br />
+          <span class="gradient-name">Aayu</span>
+        </h1>
+        <p class="hero-lead" id="hero-lead-text">
+          Happy Birthday, Aayu! Dil se yahi dua hai ki tum hamesha muskurati raho.
+          Bhale hi main door rahun, lekin tumhe kabhi nahi bhulunga — shayad tum bhul jaogi, par mujhe har pal yaad rahegi.
+        </p>
+
+        <div class="hero-cta-row">
+          <button id="love-btn" class="primary-btn" type="button">
+            <span aria-hidden="true">💖</span>
+            <span>Send Birthday Love</span>
+            <span id="love-count" class="love-badge">0</span>
+          </button>
+          <a href="#gallery" class="secondary-btn">
+            <span>Explore Memories</span>
+            <span aria-hidden="true">↓</span>
+          </a>
+        </div>
+
+        <div class="hero-stats">
+          <div class="stat-chip">
+            <span class="stat-emoji" aria-hidden="true">✨</span>
+            <div>
+              <strong>100%</strong>
+              <span>Pure Radiance</span>
+            </div>
+          </div>
+          <div class="stat-chip">
+            <span class="stat-emoji" aria-hidden="true">📸</span>
+            <div>
+              <strong>5 Frames</strong>
+              <span>Favorite Moments</span>
+            </div>
+          </div>
+          <div class="stat-chip">
+            <span class="stat-emoji" aria-hidden="true">🎂</span>
+            <div>
+              <strong>Infinite</strong>
+              <span>Good Wishes</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hero-visual reveal">
+        <div class="portrait-halo" aria-hidden="true"></div>
+        <div class="hero-portrait-card" id="hero-tilt-card">
+          <div class="portrait-frame">
+            <img
+              src="WhatsApp%20Image%202026-12-03%20at%204.27.21%20PM.jpeg"
+              alt="Aayu smiling in a maroon shirt with sunglasses"
+              class="hero-img"
+            />
+          </div>
+          <div class="portrait-caption-bar">
+            <span class="handwriting">The Birthday Star ✨</span>
+            <span class="mini-tag">Aayu</span>
+          </div>
+        </div>
+        <div class="floating-badge badge-top" aria-hidden="true">🎀 Pure Cuteness</div>
+        <div class="floating-badge badge-bottom" aria-hidden="true">🍓 Always Shining!</div>
+      </div>
+    </section>
+
+    <!-- PHOTO GALLERY SECTION -->
+    <section id="gallery" class="section-container gallery-section">
+      <div class="section-header reveal">
+        <p class="section-kicker">Memory Scrapbook</p>
+        <h2 class="section-title">Moments That <em>Glow</em></h2>
+        <p class="section-subtitle">
+          Hamari bhale hi saath me koi photo nahi hai, lekin yaadein bahut saari hain — tap any photo to see it up close ✨
+        </p>
+      </div>
+
+      <div class="polaroid-grid">
+        <figure class="polaroid-card tilt-left reveal" data-index="0" tabindex="0" role="button" aria-label="Open photo: Grace in Maroon">
+          <div class="polaroid-img-wrap">
+            <img
+              src="WhatsApp%20Image%202026-12-03%20at%204.27.21%20PM.jpeg"
+              alt="Aayu smiling in maroon shirt with sunglasses"
+              loading="lazy"
+            />
+          </div>
+          <figcaption class="polaroid-caption">
+            <span class="cap-title">Grace in Maroon</span>
+            <span class="cap-note">Effortless charm &amp; that unforgettable smile</span>
+          </figcaption>
+        </figure>
+
+        <figure class="polaroid-card tilt-right reveal" data-index="1" tabindex="0" role="button" aria-label="Open photo: Midnight &amp; Gold">
+          <div class="polaroid-img-wrap">
+            <img
+              src="WhatsApp%20Image%202026-12-03%20at%204.27.11%20PM.jpeg"
+              alt="Aayu under warm amber and cool blue evening lights"
+              loading="lazy"
+            />
+          </div>
+          <figcaption class="polaroid-caption">
+            <span class="cap-title">Midnight &amp; Gold</span>
+            <span class="cap-note">City lights, starry vibes &amp; main character energy</span>
+          </figcaption>
+        </figure>
+
+        <figure class="polaroid-card tilt-slight-left reveal" data-index="2" tabindex="0" role="button" aria-label="Open photo: Celebration Ready">
+          <div class="polaroid-img-wrap focus-full">
+            <img
+              src="WhatsApp%20Image%202026-12-03%20at%204.25.12%20PM.jpeg"
+              alt="Aayu standing by a rose-gold balloon arch in a black blazer"
+              loading="lazy"
+            />
+          </div>
+          <figcaption class="polaroid-caption">
+            <span class="cap-title">Celebration Ready</span>
+            <span class="cap-note">Boss vibes framed by rose-gold balloons</span>
+          </figcaption>
+        </figure>
+
+        <figure class="polaroid-card tilt-right reveal" data-index="3" tabindex="0" role="button" aria-label="Open photo: Daisy Daydream">
+          <div class="polaroid-img-wrap">
+            <img
+              src="WhatsApp%20Image%202026-12-03%20at%204.26.41%20PM.jpeg"
+              alt="Artistic framed portrait of Aayu with a daisy bloom"
+              loading="lazy"
+            />
+          </div>
+          <figcaption class="polaroid-caption">
+            <span class="cap-title">Daisy Daydream</span>
+            <span class="cap-note">A little bloom for someone endlessly special</span>
+          </figcaption>
+        </figure>
+
+        <figure class="polaroid-card tilt-left reveal" data-index="4" tabindex="0" role="button" aria-label="Open photo: Sky-Blue Elegance">
+          <div class="polaroid-img-wrap crop-watermark">
+            <img
+              src="WhatsApp%20Image%202026-12-03%20at%204.32.14%20PM.jpeg"
+              alt="Aayu in a sky-blue traditional embroidered outfit smiling brightly"
+              loading="lazy"
+            />
+          </div>
+          <figcaption class="polaroid-caption">
+            <span class="cap-title">Sky-Blue Elegance</span>
+            <span class="cap-note">Traditional grace &amp; pure sunshine</span>
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- WHY YOU'RE SPECIAL FLIP CARDS -->
+    <section class="section-container qualities-section">
+      <div class="section-header reveal">
+        <p class="section-kicker">Little Things</p>
+        <h2 class="section-title">Why Today Is <em>So Special</em></h2>
+        <p class="section-subtitle">Tap any card to flip &amp; reveal a birthday note.</p>
+      </div>
+
+      <div class="qualities-grid">
+        <button class="flip-card reveal" type="button" aria-pressed="false">
+          <div class="flip-inner">
+            <div class="flip-front">
+              <span class="flip-emoji" aria-hidden="true">😊</span>
+              <h3>That Smile</h3>
+              <span class="flip-hint">Tap to reveal</span>
+            </div>
+            <div class="flip-back">
+              <p>Your smile has a quiet magic — it turns ordinary moments into favorite memories.</p>
+            </div>
+          </div>
+        </button>
+
+        <button class="flip-card reveal" type="button" aria-pressed="false">
+          <div class="flip-inner">
+            <div class="flip-front">
+              <span class="flip-emoji" aria-hidden="true">✨</span>
+              <h3>Your Vibe</h3>
+              <span class="flip-hint">Tap to reveal</span>
+            </div>
+            <div class="flip-back">
+              <p>Confident, kind, and effortlessly stylish — you light up every room just by being you.</p>
+            </div>
+          </div>
+        </button>
+
+        <button class="flip-card reveal" type="button" aria-pressed="false">
+          <div class="flip-inner">
+            <div class="flip-front">
+              <span class="flip-emoji" aria-hidden="true">🌸</span>
+              <h3>Your Heart</h3>
+              <span class="flip-hint">Tap to reveal</span>
+            </div>
+            <div class="flip-back">
+              <p>The care and warmth you show to the people around you makes life so much sweeter.</p>
+            </div>
+          </div>
+        </button>
+
+        <button class="flip-card reveal" type="button" aria-pressed="false">
+          <div class="flip-inner">
+            <div class="flip-front">
+              <span class="flip-emoji" aria-hidden="true">🚀</span>
+              <h3>Your Future</h3>
+              <span class="flip-hint">Tap to reveal</span>
+            </div>
+            <div class="flip-back">
+              <p>May this year bring big wins, peaceful mornings, and adventures that leave you beaming.</p>
+            </div>
+          </div>
+        </button>
+      </div>
+    </section>
+
+    <!-- INTERACTIVE BIRTHDAY CAKE SECTION -->
+    <section id="cake-section" class="section-container cake-section">
+      <div class="cake-stage reveal">
+        <p class="section-kicker">Birthday Ritual</p>
+        <h2 class="section-title">Close Your Eyes &amp; <em>Make a Wish</em></h2>
+        <p class="section-subtitle" id="cake-status-text">
+          Tap each candle — or press the button below — to blow out the candles and launch your birthday wish!
+        </p>
+
+        <div class="cake-wrapper" aria-label="Interactive birthday cake">
+          <div class="candles-row" id="candles-row">
+            <button class="candle" type="button" data-lit="true" aria-label="Candle 1, lit. Tap to blow out.">
+              <span class="flame"><span class="flame-inner"></span></span>
+              <span class="smoke"></span>
+              <span class="wick"></span>
+              <span class="wax stripe-a"></span>
+            </button>
+            <button class="candle" type="button" data-lit="true" aria-label="Candle 2, lit. Tap to blow out.">
+              <span class="flame"><span class="flame-inner"></span></span>
+              <span class="smoke"></span>
+              <span class="wick"></span>
+              <span class="wax stripe-b"></span>
+            </button>
+            <button class="candle" type="button" data-lit="true" aria-label="Candle 3, lit. Tap to blow out.">
+              <span class="flame"><span class="flame-inner"></span></span>
+              <span class="smoke"></span>
+              <span class="wick"></span>
+              <span class="wax stripe-a"></span>
+            </button>
+            <button class="candle" type="button" data-lit="true" aria-label="Candle 4, lit. Tap to blow out.">
+              <span class="flame"><span class="flame-inner"></span></span>
+              <span class="smoke"></span>
+              <span class="wick"></span>
+              <span class="wax stripe-b"></span>
+            </button>
+            <button class="candle" type="button" data-lit="true" aria-label="Candle 5, lit. Tap to blow out.">
+              <span class="flame"><span class="flame-inner"></span></span>
+              <span class="smoke"></span>
+              <span class="wick"></span>
+              <span class="wax stripe-a"></span>
+            </button>
+          </div>
+
+          <div class="cake-body" aria-hidden="true">
+            <div class="cake-tier tier-top">
+              <div class="icing-drips">
+                <span></span><span></span><span></span><span></span><span></span><span></span>
+              </div>
+              <div class="cake-tag">Aayu</div>
+            </div>
+            <div class="cake-tier tier-bottom">
+              <div class="icing-drips">
+                <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+              </div>
+            </div>
+            <div class="cake-plate"></div>
+          </div>
+        </div>
+
+        <div id="wish-reveal-banner" class="wish-reveal-banner" hidden>
+          ✨ Happy Birthday, Aayu! May every wish you just made come true in the sweetest way possible. ✨
+        </div>
+
+        <div class="cake-actions">
+          <button id="blow-all-btn" class="primary-btn" type="button">
+            <span aria-hidden="true">🌬️</span>
+            <span>Blow Out All Candles</span>
+          </button>
+          <button id="relight-btn" class="secondary-btn" type="button" hidden>
+            <span aria-hidden="true">🕯️</span>
+            <span>Relight Candles</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- HEARTFELT LETTER SECTION -->
+    <section id="letter-section" class="section-container letter-section">
+      <div class="letter-card reveal">
+        <div class="letter-top-row">
+          <span class="letter-seal" aria-hidden="true">💌</span>
+          <button id="edit-letter-btn" class="edit-note-btn" type="button" title="Customize this birthday note">
+            ✏️ Customize Note
+          </button>
+        </div>
+
+        <div id="letter-display">
+          <p class="letter-greeting" id="letter-greeting-text">Meri Pyari Aayu,</p>
+          <div class="letter-body" id="letter-body-text">
+            <p>
+              Happy, Happy Birthday Aayu! ❤️ Aaj tumhara din hai, aur dil se bas yahi dua hai ki tumhari zindagi hamesha khushiyon, sukoon aur tumhari is pyari si muskurahat se bhari rahe.
+            </p>
+            <p>
+              Tumse ek dil ki baat kehni thi — bhale hi main tumse door rahun, lekin main tumhe kabhi nahi bhulunga. Ho sakta hai waqt ke saath tum bhul jaogi, lekin mujhe tum aur tumhare saath bitaya har ek pal hamesha yaad rahegi.
+            </p>
+            <p>
+              Hamari bhale hi saath me koi photo nahi hai, lekin yaadein bahut hain — aur woh har ek yaad mere dil ke sabse kareeb hai.
+            </p>
+            <p>
+              Aur haan, agar kabhi zindagi me tum kisi bhi sankat ya mushkil me raho, aur agar mujhse contact na bhi ho paaye, to bas mujhe dil se yaad karna — mujhe zaroor yaad karna.
+            </p>
+            <p>
+              Chahe dooriyan kitni bhi hon, meri taraf se tumhare liye duayein aur yeh khoobsurat yaadein hamesha saath rahengi. Apna khayal rakhna, hamesha aise hi chamakti rehna — Happy Birthday once again! ✨
+            </p>
+          </div>
+          <p class="letter-signoff" id="letter-signoff-text">Hamesha yaad rakhne wala ✨</p>
+        </div>
+
+        <form id="letter-editor" class="letter-editor" hidden>
+          <label>
+            <span>Greeting</span>
+            <input type="text" id="input-greeting" maxlength="60" />
+          </label>
+          <label>
+            <span>Your Personal Message</span>
+            <textarea id="input-body" rows="5" maxlength="1200"></textarea>
+          </label>
+          <label>
+            <span>Sign-off / Name</span>
+            <input type="text" id="input-signoff" maxlength="80" />
+          </label>
+          <div class="editor-actions">
+            <button type="submit" class="primary-btn">Save Note</button>
+            <button type="button" id="cancel-edit-btn" class="secondary-btn">Cancel</button>
+            <button type="button" id="reset-letter-btn" class="text-btn">Reset Default</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- WISH JAR SECTION -->
+    <section id="wishes-section" class="section-container wishes-section">
+      <div class="section-header reveal">
+        <p class="section-kicker">Birthday Wish Jar</p>
+        <h2 class="section-title">Leave a <em>Wish</em> for Aayu</h2>
+        <p class="section-subtitle">Drop a sweet wish or blessing into the jar — saved right here in the browser.</p>
+      </div>
+
+      <form id="wish-form" class="wish-form reveal">
+        <input
+          type="text"
+          id="wish-author"
+          placeholder="Your name (e.g., Raj)"
+          maxlength="32"
+          required
+        />
+        <input
+          type="text"
+          id="wish-message"
+          placeholder="Write a birthday wish for Aayu..."
+          maxlength="160"
+          required
+        />
+        <button type="submit" class="primary-btn">
+          <span>Drop Wish</span>
+          <span aria-hidden="true">🏮</span>
+        </button>
+      </form>
+
+      <div id="wishes-grid" class="wishes-grid"></div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>Crafted with 💖 especially for <strong>Aayu's Birthday</strong> • Keep Shining Always</p>
+  </footer>
+
+  <!-- LIGHTBOX MODAL -->
+  <div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-label="Photo viewer" hidden>
+    <button id="lb-close" class="lb-close" type="button" aria-label="Close viewer">✕</button>
+    <button id="lb-prev" class="lb-nav lb-prev" type="button" aria-label="Previous photo">‹</button>
+    <div class="lb-content">
+      <img id="lb-img" src="" alt="" />
+      <div class="lb-meta">
+        <h3 id="lb-title"></h3>
+        <p id="lb-desc"></p>
+      </div>
+    </div>
+    <button id="lb-next" class="lb-nav lb-next" type="button" aria-label="Next photo">›</button>
+  </div>
+
+  <script defer src="script.js"></script>
+</body>
+</html>
