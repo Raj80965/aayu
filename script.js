@@ -597,15 +597,30 @@
   }
 
   function startMusic() {
-    if (usingCustomAudio && (bgAudio.currentSrc || bgAudio.getAttribute("src") || bgAudio.querySelector("source"))) {
+    if (usingCustomAudio && (bgAudio.currentSrc || bgAudio.getAttribute("src"))) {
       bgAudio.volume = 0.85;
       bgAudio.play().then(() => {
         isMusicPlaying = true;
         updateMusicUI();
       }).catch(() => {
-        // Fallback to synthesized track if audio file fails to load
+        // Try video file directly once if song.mp3 fails, before synthesized fallback
+        const current = bgAudio.getAttribute("src") || "";
+        if (current.includes("song.mp3")) {
+          bgAudio.src = "WhatsApp%20Video%202026-12-05%20at%209.33.18%20PM.mp4";
+          bgAudio.play().then(() => {
+            isMusicPlaying = true;
+            updateMusicUI();
+          }).catch(() => {
+            usingCustomAudio = false;
+            activeTrackKey = "ehsaas";
+            currentSongName.textContent = "Playing: Tera Ehsaas (Fallback)";
+            startMusic();
+          });
+          return;
+        }
         usingCustomAudio = false;
         activeTrackKey = "ehsaas";
+        currentSongName.textContent = "Playing: Tera Ehsaas (Fallback)";
         startMusic();
       });
       return;
@@ -663,8 +678,7 @@
       if (key === "video_song") {
         stopMusic();
         usingCustomAudio = true;
-        bgAudio.removeAttribute("src");
-        bgAudio.load();
+        bgAudio.src = "song.mp3?v=3";
         activeTrackKey = "video_song";
         trackButtons.forEach((b) => b.classList.toggle("is-active", b === btn));
         uploadSongBtn.classList.remove("is-active");
